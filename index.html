@@ -1,34 +1,521 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>树莓派 MPU6050 + 摄像头</title>
-    <style>
-        body { font-family: sans-serif; padding: 20px; background: #f4f4f4; }
-        .container { max-width: 900px; margin: 0 auto; }
-        .row { display: flex; gap: 20px; flex-wrap: wrap; }
-        .box { flex: 1; min-width: 350px; background: white; padding: 16px; border-radius: 8px; }
-        img { width: 100%; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>树莓派5 + ROS2 摄像头与 MPU6050 监测项目</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0d1117;color:#e6edf3;font-family:"Segoe UI","Microsoft YaHei",sans-serif;line-height:1.7}
+.wrap{max-width:1050px;margin:0 auto;padding:32px 18px 60px}
+h1{font-size:30px;margin-bottom:14px}
+h2{margin:42px 0 16px;padding-bottom:8px;border-bottom:1px solid #30363d;font-size:23px}
+h3{margin:22px 0 10px;font-size:18px}
+p{margin:10px 0;color:#c9d1d9}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.badge{border:1px solid #30363d;border-radius:20px;padding:4px 12px;font-size:13px;color:#8fd3ff;background:#161b22}
+.card{background:#161b22;border:1px solid #30363d;border-radius:12px;padding:20px;margin:16px 0}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px;display:block;overflow-x:auto}
+th,td{border:1px solid #30363d;padding:9px;text-align:left;vertical-align:top}
+th{background:#1c2128}
+.flow{background:#0b1220;border:1px solid #2b4b73;border-radius:10px;padding:16px;font-family:Consolas,monospace;font-size:14px;white-space:pre-wrap;color:#9fd8ff}
+.tag-ok{color:#3fb950;font-weight:bold}
+.tag-test{color:#d29922;font-weight:bold}
+.grid-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:14px}
+button.code-btn{background:#21262d;color:#e6edf3;border:1px solid #388bfd;border-radius:9px;padding:13px;cursor:pointer;text-align:left;font-size:14px}
+button.code-btn:hover{background:#1f6feb33}
+.note{border-left:4px solid #58a6ff;padding:10px 14px;background:#161b22;margin:12px 0;border-radius:6px}
+.wire{font-family:Consolas,monospace;background:#0b1220;padding:14px;border-radius:10px;white-space:pre;overflow-x:auto;font-size:14px}
+ul{margin:8px 0 8px 24px}
+footer{margin-top:50px;color:#8b949e;text-align:center;font-size:13px}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:99;padding:20px}
+.modal{max-width:850px;margin:3vh auto;background:#0d1117;border:1px solid #30363d;border-radius:12px;padding:22px;max-height:88vh;overflow:auto}
+.modal h3{margin-top:0}
+.modal pre{background:#010409;border:1px solid #30363d;border-radius:8px;padding:14px;overflow:auto;margin-top:12px;color:#a5d6ff;font-size:13px;white-space:pre-wrap}
+.close{float:right;background:#da3633;border:0;color:#fff;padding:7px 14px;border-radius:6px;cursor:pointer}
+.small{font-size:13px;color:#8b949e}
+</style>
 </head>
 <body>
-    <div class="container">
-        <h2>树莓派 ROS2 采集展示</h2>
-        <div class="row">
-            <div class="box">
-                <h3>摄像头画面</h3>
-                < img src="http://192.168.43.6:8080/stream" alt="视频流">
-            </div>
-            <div class="box">
-                <h3>MPU6050 传感器数据</h3>
-                <p>加速度：<span id="accel">等待数据...</span></p >
-                <p>陀螺仪：<span id="gyro">等待数据...</span></p >
-            </div>
-        </div>
-    </div>
-    <script>
-        // 这里后续对接ros2传来的传感器数据
-    </script>
+<div class="wrap">
+
+  <h1>树莓派 5 + ROS2 摄像头与 MPU6050 实时监测项目</h1>
+  <div class="badges">
+    <span class="badge">树莓派 5</span>
+    <span class="badge">ROS2 Jazzy</span>
+    <span class="badge">MPU6050（真实）</span>
+    <span class="badge">USB Camera</span>
+    <span class="badge">Python</span>
+    <span class="badge">Three.js 3D</span>
+    <span class="badge">HTTP / JSON</span>
+    <span class="badge">网页实时展示</span>
+  </div>
+
+  <div class="card">
+    <h3>项目简介</h3>
+    <p>本项目基于树莓派与 ROS2，完成摄像头图像获取、MPU6050 真实姿态数据读取、数据中转以及网页可视化。网页可以同时展示视频画面、传感器数值和随姿态变化的 3D 模型。</p >
+    <p>项目区分两部分：在树莓派上实现的真实系统（真实摄像头链路、真实 MPU6050），以及用于展示逻辑的电脑离线版本。两者分开说明，不混为一谈。</p >
+    <div class="note">状态说明：<span class="tag-ok">代码已在树莓派中查看确认</span>；是否完整运行成功仍需实际验证。</div>
+  </div>
+<h2>一、当前项目（最新）</h2>
+  <div class="card">
+    <iframe src="https://player.bilibili.com/player.html?bvid=BV1urSbzrEzf&danmaku=0&autoplay=0" allowfullscreen></iframe>
+  </div>
+
+  <h2>二、系统架构与数据流</h2>
+  <div class="card">
+    <div class="flow">【传感器链路】
+MPU6050 ──I2C──> mpu_ros.py（ROS2节点）
+                     │  /mpu_data（String，内容为JSON）
+                     ▼
+                 mpu_web.py（订阅 + HTTP服务 :8090）
+                     │  /api/mpu（JSON）
+                     ▼
+        网页：数据卡片 + Three.js 3D方块（Roll / Pitch）
+
+【视频链路】
+USB摄像头 ──> ROS（/image_raw）
+                     │
+                     ▼
+        :8080 视频服务（stream?topic=/image_raw）
+                     │
+                     ▼
+             网页 iframe 展示</div>
+    <p class="small">注：:8080 的具体视频服务、转发程序仍需进一步确认，不直接等同于某个文件。</p >
+  </div>
+
+  <h2>三、详细协议说明</h2>
+  <div class="card">
+    <table>
+      <tr><th>层级 / 模块</th><th>具体内容</th><th>状态</th></tr>
+      <tr>
+        <td>摄像头接入（USB / UVC）</td>
+        <td>摄像头通过 USB 接入，遵循 UVC 标准；图像被封装为 ROS 的 sensor_msgs/Image（包含宽高、编码格式、图像数据等），发布到 /image_raw。需要关注分辨率、帧率、YUYV/MJPG、延迟和带宽。</td>
+        <td><span class="tag-test">链路确认，参数待验证</span></td>
+      </tr>
+      <tr>
+        <td>MPU6050 ↔ 树莓派（I2C）</td>
+        <td>使用 SMBus（I2C1）通信，设备地址 0x68。读取 WHO_AM_I 确认芯片；向电源管理寄存器写入 0 进行唤醒；从 0x3B 开始连续读取加速度、温度、陀螺仪寄存器。16 位数据需要高低字节拼接并做有符号转换。</td>
+        <td><span class="tag-ok">代码确认</span>（实际接线成功待验证）</td>
+      </tr>
+      <tr>
+        <td>数据换算与姿态计算</td>
+        <td>加速度按 ±2g（16384 LSB/g）换算，陀螺仪按 ±250°/s（131）换算；由加速度计算 Roll、Pitch。温度按对应公式换算。目前没有 Yaw（需要磁力计或进一步姿态融合）。</td>
+        <td><span class="tag-ok">代码确认</span></td>
+      </tr>
+      <tr>
+        <td>ROS2 Topic + DDS / CDR</td>
+        <td>传感器使用 /mpu_data（String，内部是 JSON，队列 10）；图像使用 /image_raw（sensor_msgs/Image）。节点间通过 DDS 发现与通信，消息按 CDR 序列化。</td>
+        <td><span class="tag-ok">代码确认</span></td>
+      </tr>
+      <tr>
+        <td>网页 ↔ mpu_web（HTTP + JSON）</td>
+        <td>ThreadingHTTPServer 监听 8090；/api/mpu 返回最新传感器 JSON；根路径返回网页。前端每 100 ms 请求一次，更新数据和 Three.js。</td>
+        <td><span class="tag-ok">代码确认</span></td>
+      </tr>
+      <tr>
+        <td>视频展示（HTTP / stream）</td>
+        <td>网页通过 iframe 加载 192.168.43.3:8080/stream?topic=/image_raw，由对应服务提供图像；需要进一步确认其采用的具体推流格式。</td>
+        <td><span class="tag-test">待确认</span></td>
+      </tr>
+      <tr>
+        <td>网络层（Wi‑Fi / IP / TCP / UDP）</td>
+        <td>树莓派与访问设备处于同一网络，通过 IP 和端口访问（8090、8080）；HTTP 基于 TCP，DDS 底层可使用 UDP/TCP。</td>
+        <td><span class="tag-test">部分确认</span></td>
+      </tr>
+      <tr>
+        <td>调试（SSH）</td>
+        <td>通过 SSH 远程登录树莓派查看、运行程序，不需要显示器；仅作为调试手段。</td>
+        <td><span class="tag-ok">已使用</span></td>
+      </tr>
+      <tr>
+        <td>Three.js 前端</td>
+        <td>加载 Three.js，渲染 3D 方块；根据 Roll / Pitch 更新旋转；页面自适应。</td>
+        <td><span class="tag-ok">代码确认</span></td>
+      </tr>
+      <tr>
+        <td>B 站嵌入（HTTPS / iframe）</td>
+        <td>项目主页通过 B 站播放器嵌入演示视频。</td>
+        <td><span class="tag-ok">已使用</span></td>
+      </tr>
+    </table>
+    <p>进一步优化方向：合理设置图像 QoS、压缩图像、降低传输延迟，必要时采用 WebRTC，并增加访问安全控制。</p >
+  </div>
+
+  <h2>四、MPU6050 接线</h2>
+  <div class="card">
+    <div class="wire">MPU6050                 树莓派（BCM）
+   VCC  ─────────────── Pin 1  ｜3.3V
+   GND  ─────────────── Pin 6  ｜GND
+   SDA  ─────────────── Pin 3  ｜GPIO2 / SDA1
+   SCL  ─────────────── Pin 5  ｜GPIO3 / SCL1
+
+   AD0 / INT / XDA / XCL：暂不连接
+   默认地址：0x68（AD0 拉高时通常为 0x69）</div>
+    <ul>
+      <li>在树莓派中开启 I2C。</li>
+      <li>执行 sudo i2cdetect -y 1，出现 68 表示通信成功。</li>
+      <li>插拔前先断电，并确认模块供电电压；不要将外部 5V 接到 GPIO。</li>
+    </ul>
+    <p class="small">代码使用地址 0x68；实际接线成功仍需验证。</p >
+  </div>
+
+  <h2>五、源码（当前项目真实代码）</h2>
+  <div class="card">
+    <p>以下文件均在树莓派中找到并查看。</p >
+    <div class="grid-btns" id="realBtns"></div>
+  </div>
+
+  <h2>六、电脑离线版</h2>
+  <div class="card">
+    <p>用于在电脑上展示整体逻辑，与真实 MPU 部分分开。</p >
+    <ul>
+      <li><b>pub_img.py：</b>电脑端读取摄像头，发布图像。</li>
+      <li><b>web_bridge.py：</b>网页中转相关逻辑。</li>
+      <li><b>sim_imu_pub.py：</b>离线生成模拟传感器数据（不是真实 MPU）。</li>
+    </ul>
+    <p>“USE_RASPI 切换联网 / 离线”等内容需要结合实际代码再次确认；不将计划中的功能写成已经完成。</p >
+    <div class="grid-btns" id="offBtns"></div>
+  </div>
+
+  <h2>七、结果与不足</h2>
+  <div class="card">
+    <ul>
+      <li>已完成代码层面的传感器读取、ROS 发布、网页中转、3D 展示与抓帧测试。</li>
+      <li>仍需验证真实运行稳定性、视频服务及网络连接。</li>
+      <li>目前没有 Yaw，需要磁力计或进一步姿态融合。</li>
+    </ul>
+  </div>
+
+  <h2>八、之前的项目</h2>
+  <div class="card">
+    <p>以下是编写当前项目之前完成的内容。</p >
+    <h3>成果演示视频</h3>
+    <iframe src="https://player.bilibili.com/player.html?bvid=BV13ZCFz1EK3&danmaku=0&autoplay=0" allowfullscreen></iframe>
+    <h3 style="margin-top:18px">旧版本演示视频</h3>
+    <iframe src="https://player.bilibili.com/player.html?bvid=BV1MQk9zxEYh&danmaku=0&autoplay=0" allowfullscreen></iframe>
+  </div>
+
+  <footer>树莓派 5 + ROS2 摄像头与 MPU6050 项目 · GitHub Pages / Netlify</footer>
+</div>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <button class="close" onclick="closeModal()">×</button>
+    <h3 id="mTitle"></h3>
+    <p id="mDesc"></p >
+    <p><b>输入：</b><span id="mIn"></span></p >
+    <p><b>输出：</b><span id="mOut"></span></p >
+    <p><b>状态：</b><span id="mStatus"></span></p >
+    <pre id="mCode"></pre>
+  </div>
+</div>
+
+<script>
+const REAL_CODE = {
+"test_mpu.py":
+`import smbus
+import time
+
+bus = smbus.SMBus(1)
+addr = 0x68
+
+print('WHO_AM_I =', bus.read_byte_data(addr, 0x75))
+# 唤醒 MPU6050
+bus.write_byte_data(addr, 0x6B, 0)
+time.sleep(0.1)
+
+def signed(v):
+    if v >= 32768:
+        v -= 65536
+    return v
+
+data = bus.read_i2c_block_data(addr, 0x3B, 14)
+ax = signed((data[0] << 8) | data[1])
+ay = signed((data[2] << 8) | data[3])
+az = signed((data[4] << 8) | data[5])
+temp = signed((data[6] << 8) | data[7]) / 340.0 + 36.53
+gx = signed((data[8] << 8) | data[9])
+gy = signed((data[10] << 8) | data[11])
+gz = signed((data[12] << 8) | data[13])
+
+print('加速度原始值：', ax, ay, az)
+print('温度：', round(temp, 2))
+print('陀螺仪原始值：', gx, gy, gz)`,
+
+"mpu_ros.py":
+`import json
+import math
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+import smbus
+
+class MpuNode(Node):
+    def __init__(self):
+        super().__init__('mpu_node')
+        self.pub = self.create_publisher(String, '/mpu_data', 10)
+        self.bus = smbus.SMBus(1)
+        self.addr = 0x68
+        self.bus.write_byte_data(self.addr, 0x6B, 0)
+        self.timer = self.create_timer(0.1, self.read)
+        self.get_logger().info('MPU started')
+
+    def read_word(self, reg):
+        high = self.bus.read_byte_data(self.addr, reg)
+        low = self.bus.read_byte_data(self.addr, reg + 1)
+        value = (high << 8) | low
+        if value > 32768:
+            value -= 65536
+        return value
+
+    def read(self):
+        ax = self.read_word(0x3B)
+        ay = self.read_word(0x3D)
+        az = self.read_word(0x3F)
+        temp_raw = self.read_word(0x41)
+        gx = self.read_word(0x43)
+        gy = self.read_word(0x45)
+        gz = self.read_word(0x47)
+
+        ax_g = ax / 16384.0
+        ay_g = ay / 16384.0
+        az_g = az / 16384.0
+        gx_dps = gx / 131.0
+        gy_dps = gy / 131.0
+        gz_dps = gz / 131.0
+
+        roll = math.degrees(math.atan2(ay_g, az_g))
+        pitch = math.degrees(math.atan2(-ax_g, (ay_g * ay_g + az_g * az_g) ** 0.5))
+
+        data = {
+            'ax': round(ax_g, 3),
+            'ay': round(ay_g, 3),
+            'az': round(az_g, 3),
+            'gx': round(gx_dps, 2),
+            'gy': round(gy_dps, 2),
+            'gz': round(gz_dps, 2),
+            'temp': round(temp_raw / 340.0 + 36.53, 2),
+            'roll': round(roll, 1),
+            'pitch': round(pitch, 1)
+        }
+
+        msg = String()
+        msg.data = json.dumps(data)
+        self.pub.publish(msg)
+        self.get_logger().info(msg.data)
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = MpuNode()
+    rclpy.spin(node)
+    node.destroy_node()
+    rclpy.shutdown()
+
+if __name__ == '__main__':
+    main()`,
+
+"mpu_web.py":
+`import json
+import threading
+import rclpy
+from rclpy.node import Node
+from std_msgs.msg import String
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+latest = {"received": False}
+
+class MpuBridge(Node):
+    def __init__(self):
+        super().__init__('mpu_bridge')
+        self.create_subscription(String, '/mpu_data', self.cb, 10)
+        self.get_logger().info('bridge waiting /mpu_data')
+
+    def cb(self, msg):
+        try:
+            latest.update(json.loads(msg.data))
+            latest["received"] = True
+        except Exception as e:
+            latest["error"] = str(e)
+
+rclpy.init()
+bridge = MpuBridge()
+threading.Thread(target=rclpy.spin, args=(bridge,), daemon=True).start()
+PAGE = """<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>树莓派振动头与 MPU6050 实时监测</title>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>
+<style>
+body{font-family:sans-serif;margin:0;padding:16px;background:#111;color:#eee}
+h1{text-align:center;margin:0 14px;font-size:24px}
+.wrap{max-width:900px;margin:auto}
+iframe{width:100%;height:420px;border:0;background:#000;border-radius:10px}
+.card{margin-top:16px;padding:16px;background:#1d1d1d;border-radius:10px}
+#state{color:#8fd3ff;font-size:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.item{display:block;color:#fff;font-size:22px;margin-bottom:12px}
+#pose{width:100%;height:260px;background:#0b0b0b;border-radius:10px}
+.note{color:#aaa;font-size:13px;margin-top:10px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <h1>树莓派振动头与 MPU6050 实时监测</h1>
+ <div class="card">
+  <iframe src="http://192.168.43.3:8080/stream?topic=/image_raw"></iframe>
+  <div id=state>正在等待数据...</div>
+  <div id=pose></div>
+  <div class=grid>
+   <div class=item>Roll <b id=roll>--</b></div>
+   <div class=item>Pitch <b id=pitch>--</b></div>
+   <div class=item>AX(g)<b id=ax>--</b></div>
+   <div class=item>AY(g)<b id=ay>--</b></div>
+   <div class=item>AZ(g)<b id=az>--</b></div>
+   <div class=item>GX(°/s)<b id=gx>--</b></div>
+   <div class=item>GY(°/s)<b id=gy>--</b></div>
+   <div class=item>GZ(°/s)<b id=gz>--</b></div>
+   <div class=item>温度(°C)<b id=temp>--</b></div>
+  </div>
+  <div class=note>方块根据加速度计算的 Roll / Pitch 实时倾斜；暂无 Yaw（需要磁力计或进一步姿态融合）。</div>
+ </div>
+</div>
+<script>
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 100);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+document.getElementById('pose').appendChild(renderer.domElement);
+
+function resize3D(){
+ const box = document.getElementById('pose');
+ const w = box.clientWidth, h = box.clientHeight;
+ renderer.setSize(w, h);
+ camera.aspect = w / h;
+ camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize3D);
+
+const cube = new THREE.Mesh(
+ new THREE.BoxGeometry(2.2, 1.4, 0.8),
+ new THREE.MeshNormalMaterial()
+);
+scene.add(cube);
+
+const light = new THREE.AmbientLight(0xffffff, 0.8);
+scene.add(light);
+camera.position.z = 4;
+resize3D();
+
+function animate(){
+ requestAnimationFrame(animate);
+ renderer.render(scene, camera);
+}
+animate();
+
+async function tick(){
+ try{
+ const d = await (await fetch('/api/mpu')).json();
+ if(!d.received){document.getElementById('state').textContent='还没收到 MPU 数据';return}
+ document.getElementById('state').textContent='已连接 · 数据实时更新';
+ for(const k of ['roll','pitch','ax','ay','az','gx','gy','gz','temp']){
+  document.getElementById(k).textContent=d[k];
+ }
+ cube.rotation.z = -d.roll * Math.PI / 180;
+ cube.rotation.x = d.pitch * Math.PI / 180;
+ }catch(e){document.getElementById('state').textContent='中转程序异常: '+e}
+}
+tick();setInterval(tick,100);
+<\/script>
+</body>
+</html>"""
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == '/api/mpu':
+            body = json.dumps(latest).encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+        elif self.path in ('/', '/index.html'):
+            body = PAGE.encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html; charset=utf-8')
+        else:
+            self.send_response(404)
+            body = b''
+        self.wfile.write(body)
+
+    def log_message(self, self, args):
+        pass
+
+print('网页中转: http://192.168.43.8:8090')
+ThreadingHTTPServer(('0.0.0.0', 8090), Handler).serve_forever()`,
+
+"save_frame.py":
+`import rclpy, numpy as np
+from rclpy.node import Node
+from sensor_msgs.msg import Image
+import cv2
+from cv_bridge import CvBridge
+
+rclpy.init()
+node = Node('save_one')
+bridge = CvBridge()
+
+def cb(msg):
+    img = bridge.imgmsg_to_cv2(msg, desired_encoding='bgr8')
+    cv2.imwrite('/tmp/frame.jpg', img)
+    rclpy.shutdown()
+    print('尺寸', img.shape, '平均亮度', img.mean())
+
+sub = node.create_subscription(Image, '/image_raw', cb, 10)
+while rclpy.ok():
+    rclpy.spin_once(node, timeout_sec=1)
+rclpy.spin(node, timeout_sec=15)`
+};
+
+const realList = [
+ {name:"test_mpu.py｜MPU硬件测试", desc:"通过 I2C(SMBus) 确认 MPU，唤醒芯片，读取加速度/温度/陀螺仪原始值并打印。", input:"MPU6050 寄存器", output:"终端原始数值", status:"真实程序（代码已查看，硬件结果待验证）"},
+ {name:"mpu_ros.py｜真实传感器 ROS2 节点", desc:"定时读取真实 MPU，换算并计算 Roll/Pitch，打包成 JSON。", input:"I2C 传感器数据", output:"/mpu_data（String/JSON）", status:"真实程序"},
+ {name:"mpu_web.py｜网页中转＋3D", desc:"订阅 /mpu_data，HTTP 提供网页和 JSON；Three.js 方块随 Roll/Pitch 变化；页面同时嵌入视频。", input:"/mpu_data", output:"网页、/api/mpu", status:"真实程序"},
+ {name:"save_frame.py｜摄像头抓帧测试", desc:"订阅 /image_raw，转换成图像，保存到 /tmp/frame.jpg，打印尺寸和平均亮度。", input:"ROS /image_raw", output:"/tmp/frame.jpg、终端信息", status:"真实程序"}
+];
+
+const offList = [
+ {name:"pub_img.py｜电脑端图像", desc:"电脑离线版本中的摄像头图像发布程序。"},
+ {name:"web_bridge.py｜网页中转（离线）", desc:"电脑离线版本的网页中转逻辑。"},
+ {name:"sim_imu_pub.py｜模拟传感器", desc:"离线生成模拟数据，用于展示，不是真实 MPU。"}
+];
+const OFF_CODE = {
+"pub_img.py":"待填入：需要旧网页里的原始文本",
+"web_bridge.py":"待填入：需要旧网页里的原始文本",
+"sim_imu_pub.py":"待填入：需要旧网页里的原始文本"
+};
+
+function render(arr, boxId, isReal){
+ const box=document.getElementById(boxId);
+ arr.forEach((it,i)=>{
+  const b=document.createElement("button");
+  b.className="code-btn"; b.textContent=it.name;
+  b.onclick=()=>{
+    document.getElementById("mTitle").textContent=it.name;
+    document.getElementById("mDesc").textContent=it.desc;
+    document.getElementById("mIn").textContent=it.input||"—";
+    document.getElementById("mOut").textContent=it.output||"—";
+    document.getElementById("mStatus").textContent=it.status||"电脑离线 / 展示";
+    let code = isReal ? REAL_CODE[it.name.split("｜")[0]] : OFF_CODE[it.name.split("｜")[0]];
+    document.getElementById("mCode").textContent = code || "待填入";
+document.getElementById("modalBg").style.display="block";
+  };
+  box.appendChild(b);
+ });
+}
+render(realList,"realBtns",true);
+render(offList,"offBtns",false);
+function closeModal(){document.getElementById("modalBg").style.display="none"}
+document.getElementById("modalBg").onclick=e=>{if(e.target.id==="modalBg")closeModal()};
+</script>
 </body>
 </html>
