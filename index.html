@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>树莓派 MPU6050 + 摄像头</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; background: #f4f4f4; }
+        .container { max-width: 900px; margin: 0 auto; }
+        .row { display: flex; gap: 20px; flex-wrap: wrap; }
+        .box { flex: 1; min-width: 350px; background: white; padding: 16px; border-radius: 8px; }
+        img { width: 100%; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>树莓派 ROS2 采集展示</h2>
+        <div class="row">
+            <div class="box">
+                <h3>摄像头画面</h3>
+                < img src="http://192.168.43.6:8080/stream" alt="视频流">
+            </div>
+            <div class="box">
+                <h3>MPU6050 传感器数据</h3>
+                <p>加速度：<span id="accel">等待数据...</span></p >
+                <p>陀螺仪：<span id="gyro">等待数据...</span></p >
+            </div>
+        </div>
+    </div>
+    <script>
+        // 这里后续对接ros2传来的传感器数据
+    </script>
+</body>
+</html>
