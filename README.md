@@ -7,7 +7,8 @@
 项目区分两部分：在树莓派上实现的真实系统（真实摄像头链路、真实 MPU6050），以及用于展示逻辑的电脑离线版本。两者分开说明，不混为一谈。
 
 ## 一、项目演示视频
-https://github.com/user-attachments/assets/0a88a052-631d-47f0-b54d-67f2a0ebdc1
+
+[https://github.com/user-attachments/assets/0a88a052-631d-47f0-b54d-67f2a0ebdc1](https://github.com/user-attachments/assets/75146606-02d0-451b-9e77-e30bcb29ec7b)
 
 ## 二、系统架构与数据流
 【传感器链路】
