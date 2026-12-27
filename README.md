@@ -33,6 +33,8 @@ USB摄像头 ──> ROS（/image_raw）
 
 项目按照从底层数据到网页展示的顺序逐步开发，每完成一步并确认正常后，再进行下一步。
 
+raw_test.py（查看原始数据）→ mpu_calib.py（计算陀螺仪零偏）→ yaw_debug.py（测试 Yaw）→ mpu_test.py（测试完整姿态）→ mpu_server.py（给网页提供数据）→ index.html（网页展示）
+
 1. **raw_test.py：查看原始数据**
    - 通过 I²C 读取 MPU6050 的加速度和陀螺仪数据。
    - 不计算姿态，主要用于确认通信是否正常，以及各个轴的数据是否合理。
@@ -68,17 +70,6 @@ USB摄像头 ──> ROS（/image_raw）
 - tests/yaw_debug.py：Yaw 角测试程序。
 - tests/mpu_test.py：完整姿态测试程序。
 - index.html：网页文件。
-
-## MPU6050 开发流程
-
-```mermaid
-flowchart TD
-    A["raw_test.py<br/>查看 ax/ay/az、gx/gy/gz 原始数据<br/>确认 I²C 通信正常、数据合理"] --> B["mpu_calib.py<br/>保持静止，采集陀螺仪数据<br/>计算 bias_gx、bias_gy、bias_gz"]
-    B --> C["yaw_debug.py<br/>加入零偏补偿<br/>通过 gz × dt 积分得到 Yaw<br/>观察是否漂移"]
-    C --> D["mpu_test.py<br/>计算 Roll、Pitch、Yaw<br/>在终端查看完整姿态结果"]
-    D --> E["mpu_server.py<br/>持续读取数据并计算姿态<br/>返回 JSON：/api/mpu<br/>提供给网页显示"]
-    E --> F["index.html<br/>显示 Roll、Pitch、Yaw、温度、加速度<br/>使用 Three.js 展示方块姿态"]
-```
 
 
 ## 四、详细协议说明
